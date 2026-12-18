@@ -1,0 +1,198 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+    <meta charset="UTF-8">
+    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data: https://www.google.com https://*.gstatic.com; connect-src 'none'; base-uri 'none'; form-action 'none'">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>KeyHaven — Password Vault</title>
+    <link rel="icon" type="image/png" href="icon.png">
+    <link rel="stylesheet" href="style.css">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Timmana&display=swap" rel="stylesheet">
+</head>
+<body>
+
+    <!-- ===== Lock screen (master password) ===== -->
+    <section id="lock-screen" class="lock-screen">
+        <div class="lock-card">
+            <div class="logo-badge" aria-hidden="true">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
+            </div>
+            <h1 class="brand-title">KeyHaven</h1>
+            <p id="lock-subtitle" class="muted">Enter your master password to unlock your vault.</p>
+            <p id="migration-note" class="migration-note" hidden></p>
+
+            <form id="lock-form" novalidate>
+                <input type="password" id="master-password" placeholder="Master password" autocomplete="current-password">
+                <input type="password" id="master-password-confirm" placeholder="Confirm master password" autocomplete="new-password" hidden>
+                <div class="strength" id="master-strength-wrap" hidden><div id="master-strength-bar"></div></div>
+                <small id="master-strength-text" class="muted"></small>
+                <p id="lock-error" class="error-text" hidden></p>
+                <button type="submit" id="lock-btn" class="btn-primary btn-block">Unlock</button>
+            </form>
+            <button type="button" id="forgot-btn" class="link-btn" hidden>Forgot password? Erase vault</button>
+
+            <p class="lock-note">Your passwords are encrypted on this device with AES-256. If you forget the master password, they cannot be recovered — keep an exported backup somewhere safe.</p>
+        </div>
+    </section>
+
+    <!-- ===== Main app ===== -->
+    <main id="app" class="app" hidden>
+        <header class="app-header">
+            <div class="brand">
+                <div class="logo-badge small" aria-hidden="true">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
+                </div>
+                <div>
+                    <h1 class="brand-title">KeyHaven</h1>
+                    <p id="vault-stats" class="muted">0 accounts saved</p>
+                </div>
+            </div>
+            <div class="header-actions">
+                <button id="theme-toggle" class="icon-btn" type="button" title="Toggle dark / light mode" aria-label="Toggle theme"></button>
+                <button id="change-pass-btn" class="btn-ghost" type="button">Change password</button>
+                <button id="lock-now" class="btn-ghost" type="button">Lock</button>
+            </div>
+        </header>
+
+        <!-- Add / edit form -->
+        <section class="card">
+            <h2 id="form-title">Add account</h2>
+            <form id="vault-form" novalidate>
+                <div class="form-grid">
+                    <label class="field">
+                        <span>Site name</span>
+                        <input type="text" id="f-name" placeholder="Website Name" autocomplete="off">
+                    </label>
+                    <label class="field">
+                        <span>Site URL</span>
+                        <input type="text" id="f-url" placeholder="URL" autocomplete="off">
+                    </label>
+                    <label class="field">
+                        <span>Email or phone</span>
+                        <input type="text" id="f-contact" placeholder="Gmail or Phone Numbre" autocomplete="off">
+                    </label>
+                    <label class="field">
+                        <span>Password</span>
+                        <div class="password-row">
+                            <input type="password" id="f-pass" placeholder="Password" autocomplete="new-password">
+                            <button type="button" id="toggle-pass" class="icon-btn" title="Show / hide password" aria-label="Show or hide password"></button>
+                            <button type="button" id="generate-pass" class="btn-ghost">Generate</button>
+                        </div>
+                        <div class="strength"><div id="strength-bar"></div></div>
+                        <small id="strength-text" class="muted"></small>
+                        <div class="gen-options">
+                            <select id="gen-length" aria-label="Generated password length">
+                                <option value="8">8 chars</option>
+                                <option value="12">12 chars</option>
+                                <option value="16" selected>16 chars</option>
+                                <option value="20">20 chars</option>
+                                <option value="24">24 chars</option>
+                            </select>
+                            <label><input type="checkbox" id="gen-symbols" checked> Symbols</label>
+                        </div>
+                    </label>
+                    <label class="field">
+                        <span>Category</span>
+                        <select id="f-category">
+                            <option>Other</option>
+                            <option>Social</option>
+                            <option>Email</option>
+                            <option>AI</option>
+                            <option>Gaming</option>
+                            <option>Banking</option>
+                            <option>Shopping</option>
+                            <option>Work</option>
+                            <option>Entertainment</option>
+                        </select>
+                    </label>
+                    <label class="field">
+                        <span>Notes (optional)</span>
+                        <input type="text" id="f-notes" placeholder="Note..." autocomplete="off">
+                    </label>
+                </div>
+                <p id="form-error" class="error-text" hidden></p>
+                <div class="form-actions">
+                    <button type="submit" id="submit-btn" class="btn-primary">Add account</button>
+                    <button type="button" id="cancel-edit" class="btn-ghost" hidden>Cancel</button>
+                </div>
+            </form>
+        </section>
+
+        <!-- Search / sort / backup -->
+        <section class="toolbar">
+            <input type="search" id="search" placeholder="Search accounts" aria-label="Search accounts">
+            <select id="filter-category" aria-label="Filter by category">
+                <option value="All">All categories</option>
+                <option>Social</option>
+                <option>Email</option>
+                <option>AI</option>
+                <option>Gaming</option>
+                <option>Banking</option>
+                <option>Shopping</option>
+                <option>Work</option>
+                <option>Entertainment</option>
+                <option>Other</option>
+            </select>
+            <select id="sort" aria-label="Sort accounts">
+                <option value="recent">Newest first</option>
+                <option value="updated">Recently updated</option>
+                <option value="name">Name A–Z</option>
+            </select>
+            <button id="health-btn" class="btn-ghost" type="button">Health check</button>
+            <button id="export-btn" class="btn-ghost" type="button">Export (encrypted)</button>
+            <label class="btn-ghost file-label">
+                Import
+                <input type="file" id="import-file" accept=".json,application/json" hidden>
+            </label>
+        </section>
+
+        <ul id="vault-list" class="vault-list"></ul>
+
+        <div id="empty-state" class="empty-state" hidden>
+            <p class="empty-title">No accounts yet</p>
+            <p class="muted">Add your first account with the form above, or import a backup file.</p>
+        </div>
+    </main>
+
+    <!-- Confirm modal -->
+    <div id="modal-backdrop" class="modal-backdrop" hidden>
+        <div class="modal" role="dialog" aria-modal="true" aria-labelledby="modal-title">
+            <h3 id="modal-title">Are you sure?</h3>
+            <p id="modal-text" class="muted"></p>
+            <input type="password" id="modal-input-current" placeholder="Current master password" autocomplete="current-password" hidden>
+            <input type="password" id="modal-input" placeholder="Backup password" autocomplete="new-password" hidden>
+            <input type="password" id="modal-input-confirm" placeholder="Confirm backup password" autocomplete="new-password" hidden>
+            <p id="modal-error" class="error-text" hidden></p>
+            <div class="modal-actions">
+                <button id="modal-cancel" class="btn-ghost" type="button">Cancel</button>
+                <button id="modal-confirm" class="btn-danger" type="button">Confirm</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Password health check -->
+    <div id="health-backdrop" class="modal-backdrop" hidden>
+        <div class="modal wide" role="dialog" aria-modal="true" aria-labelledby="health-title">
+            <h3 id="health-title">Password health check</h3>
+            <div id="health-content"></div>
+            <div class="modal-actions">
+                <button id="health-close" class="btn-primary" type="button">Close</button>
+            </div>
+        </div>
+    </div>
+
+    <div id="toast-container" class="toast-container" aria-live="polite"></div>
+
+    <script src="script.js"></script>
+</body>
+</html>
+
+<!--
+     PROJECT    : KEYHAVEN
+     CREATED BY : YOUSSEF EL-GHABA
+     GMAIL      : yousenpai518@gmail.com
+     DATE       : 2026/12/18
+     VIRSION    : 1.0
+-->

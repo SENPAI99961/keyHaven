@@ -1,0 +1,7 @@
+# Keyhaven backups contain your encrypted accounts — never publish them
+*backup*.json
+keyhaven-backup-*.json
+
+# Operating system files
+.DS_Store
+Thumbs.db
