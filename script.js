@@ -132,6 +132,7 @@ async function saveVault() {
             iv: toBase64(iv),
             data: toBase64(new Uint8Array(ciphertext))
         }));
+        writeAutoBackup();
         return true;
     } catch {
         toast("Could not save — browser storage may be full. Export a backup now.", true);
@@ -941,6 +942,14 @@ document.getElementById("import-file").addEventListener("change", async (event) 
     try {
         let imported = JSON.parse(await file.text());
 
+        // Auto-backup file -> restore the whole encrypted vault, then unlock again
+        if (imported && imported.type === "keyhaven-vault-file" && imported.vault) {
+            localStorage.setItem(ENCRYPTED_KEY, JSON.stringify(imported.vault));
+            toast("Vault restored — unlock with your master password");
+            setTimeout(() => location.reload(), 1200);
+            return;
+        }
+
         // Encrypted backup -> ask for its password (old plain backups are still accepted)
         if (imported && !Array.isArray(imported) && imported.type === BACKUP_TYPE) {
             const password = await passwordDialog(
@@ -1145,6 +1154,91 @@ initLockScreen();
     ============================================
 */
 
+
+// ============================================================
+// Auto-backup to a file on the PC (survives clearing browser data)
+// The file holds the already-encrypted vault, so it is safe on disk.
+// ============================================================
+const autoBackupBtn = document.getElementById("autobackup-btn");
+let autoBackupHandle = null;
+
+function idbOpen() {
+    return new Promise((resolve, reject) => {
+        const req = indexedDB.open("keyhaven", 1);
+        req.onupgradeneeded = () => req.result.createObjectStore("handles");
+        req.onsuccess = () => resolve(req.result);
+        req.onerror = () => reject(req.error);
+    });
+}
+async function idbSet(key, value) {
+    const db = await idbOpen();
+    return new Promise((resolve, reject) => {
+        const tx = db.transaction("handles", "readwrite");
+        tx.objectStore("handles").put(value, key);
+        tx.oncomplete = resolve;
+        tx.onerror = () => reject(tx.error);
+    });
+}
+async function idbGet(key) {
+    const db = await idbOpen();
+    return new Promise((resolve, reject) => {
+        const req = db.transaction("handles").objectStore("handles").get(key);
+        req.onsuccess = () => resolve(req.result || null);
+        req.onerror = () => reject(req.error);
+    });
+}
+
+async function writeAutoBackup() {
+    if (!autoBackupHandle) return;
+    try {
+        const raw = localStorage.getItem(ENCRYPTED_KEY);
+        if (!raw) return;
+        const writable = await autoBackupHandle.createWritable();
+        await writable.write(JSON.stringify({
+            type: "keyhaven-vault-file",
+            savedAt: new Date().toISOString(),
+            vault: JSON.parse(raw)
+        }));
+        await writable.close();
+    } catch { /* permission lost; user can re-enable with the button */ }
+}
+
+async function refreshAutoBackupBtn() {
+    if (!autoBackupBtn) return;
+    if (!window.showSaveFilePicker) {
+        autoBackupBtn.textContent = "Auto-backup (not supported here)";
+        autoBackupBtn.disabled = true;
+        return;
+    }
+    try { autoBackupHandle = await idbGet("autoBackupFile"); } catch { autoBackupHandle = null; }
+    autoBackupBtn.textContent = autoBackupHandle
+        ? "Auto-backup: ON (" + autoBackupHandle.name + ")"
+        : "Auto-backup to file";
+}
+
+if (autoBackupBtn) {
+    autoBackupBtn.addEventListener("click", async () => {
+        if (!window.showSaveFilePicker) return toast("Use Brave or Chrome for auto-backup", true);
+        try {
+            if (autoBackupHandle) {
+                const perm = await autoBackupHandle.requestPermission({ mode: "readwrite" });
+                if (perm !== "granted") return toast("Permission denied", true);
+            } else {
+                autoBackupHandle = await window.showSaveFilePicker({
+                    suggestedName: "keyhaven-vault.json",
+                    types: [{ description: "KeyHaven vault file", accept: { "application/json": [".json"] } }]
+                });
+                await idbSet("autoBackupFile", autoBackupHandle);
+            }
+            await writeAutoBackup();
+            await refreshAutoBackupBtn();
+            toast("Auto-backup is on — every change is saved to that file");
+        } catch (err) {
+            if (err.name !== "AbortError") toast("Could not set up auto-backup", true);
+        }
+    });
+    refreshAutoBackupBtn();
+}
 
 // PWA: register service worker so KeyHaven can be installed as an app
 if ("serviceWorker" in navigator) {
