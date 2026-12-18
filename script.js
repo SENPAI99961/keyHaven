@@ -510,6 +510,8 @@ vaultForm.addEventListener("submit", async (event) => {
 
 function startEditing(item) {
     editingId = item.id;
+    formError.hidden = true;
+[nameInput, urlInput, contactInput, passInput].forEach((el) => el.classList.remove("invalid"));
     nameInput.value = item.name;
     urlInput.value = item.url;
     contactInput.value = item.contact;
@@ -1106,5 +1108,5 @@ initLockScreen();
      CREATED BY : YOUSSEF EL-GHABA
      GMAIL      : yousenpai518@gmail.com
      DATE       : 2026/12/18
-     VIRSION    : 1.0 
+     VERSION   : 1.0 
 */
