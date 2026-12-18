@@ -1,17 +1,26 @@
-const ENCRYPTED_KEY = "siteVaultEncrypted";
-const OLD_KEY = "siteVaultItems";
+/* ============================================================
+   Keyhaven (formerly Site Vault Pro v4)
+   - Master password + AES-256-GCM encryption (Web Crypto)
+   - Change master password, categories, notes, favorites
+   - Search, edit, copy, password generator + strength meter
+   - Encrypted export / import backup, dark & light mode
+   - Auto-lock with warning, auto-hide shown passwords
+   ============================================================ */
+
+const ENCRYPTED_KEY = "siteVaultEncrypted"; // encrypted storage
+const OLD_KEY = "siteVaultItems";           // old plain storage (migrated)
 const THEME_KEY = "siteVaultTheme";
-const PBKDF2_ITERATIONS = 600000;
-const LEGACY_ITERATIONS = 150000;
-const MIN_ITERATIONS = 100000;  
+const PBKDF2_ITERATIONS = 600000;           // OWASP recommendation for PBKDF2-SHA256
+const LEGACY_ITERATIONS = 150000;           // vaults created before the count was stored
+const MIN_ITERATIONS = 100000;              // sanity bounds for counts read from files
 const MAX_ITERATIONS = 5000000;
-const BACKUP_TYPE = "site-vault-backup";    
+const BACKUP_TYPE = "site-vault-backup";    // marks an encrypted backup file
 const MIN_MASTER_LENGTH = 8;
 const MIN_BACKUP_PASSWORD_LENGTH = 12;
 const LIMITS = { name: 100, url: 2048, contact: 150, pass: 512, notes: 500 };
 const CATEGORIES = ["Other", "Social", "Email", "AI", "Gaming", "Banking", "Shopping", "Work", "Entertainment"];
-const AUTO_LOCK_MS = 5 * 60 * 1000;
-const AUTO_HIDE_MS = 15 * 1000; 
+const AUTO_LOCK_MS = 5 * 60 * 1000;         // lock after 5 min of inactivity
+const AUTO_HIDE_MS = 15 * 1000;             // hide a shown password after 15 s
 
 // ----- DOM -----
 const lockScreen = document.getElementById("lock-screen");
@@ -53,14 +62,14 @@ const healthBackdrop = document.getElementById("health-backdrop");
 const healthContent = document.getElementById("health-content");
 
 // ----- State -----
-let items = [];
-let cryptoKey = null;
-let vaultIter = PBKDF2_ITERATIONS;
-let vaultSalt = null;
+let items = [];            // decrypted accounts (memory only)
+let cryptoKey = null;      // derived AES key (memory only)
+let vaultIter = PBKDF2_ITERATIONS; // PBKDF2 iterations used by this vault
+let vaultSalt = null;      // Uint8Array
 let editingId = null;
-let setupMode = false;
+let setupMode = false;     // true = creating a master password
 let visiblePasswords = new Set();
-let visibleTimers = new Map();
+let visibleTimers = new Map(); // id -> auto-hide timeout
 let autoLockTimer = null;
 let autoLockWarnTimer = null;
 
@@ -77,7 +86,9 @@ const ICONS = {
     moon: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>'
 };
 
+// ============================================================
 // Crypto helpers (PBKDF2 -> AES-256-GCM)
+// ============================================================
 const encoder = new TextEncoder();
 const decoder = new TextDecoder();
 
@@ -161,7 +172,9 @@ async function unlockVault(password, stored) {
     }
 }
 
+// ============================================================
 // Validation of imported / migrated entries (untrusted data)
+// ============================================================
 function asText(value) {
     return typeof value === "string" || typeof value === "number" ? String(value) : "";
 }
@@ -200,7 +213,9 @@ function loadOldItems() {
     return { clean, skipped: raw.length - clean.length };
 }
 
+// ============================================================
 // Encrypted backups (own salt + password, independent of the vault)
+// ============================================================
 async function encryptBackup(password) {
     const salt = crypto.getRandomValues(new Uint8Array(16));
     const iv = crypto.getRandomValues(new Uint8Array(12));
@@ -240,7 +255,9 @@ async function decryptBackup(backup, password) {
     return JSON.parse(decoder.decode(plaintext));
 }
 
+// ============================================================
 // Lock screen flow
+// ============================================================
 function getOldPlainItems() {
     try {
         const data = localStorage.getItem(OLD_KEY);
@@ -290,7 +307,7 @@ lockForm.addEventListener("submit", async (event) => {
     const password = masterPassInput.value;
     let migrationSkipped = 0;
 
-    lockBtn.disabled = true; 
+    lockBtn.disabled = true; // key derivation takes a moment
     const originalText = lockBtn.textContent;
     lockBtn.textContent = setupMode ? "Creating vault…" : "Unlocking…";
     try {
@@ -333,8 +350,9 @@ lockForm.addEventListener("submit", async (event) => {
     }
 });
 
-
+// ============================================================
 // "Forgot password" (erase vault) + change master password
+// ============================================================
 forgotBtn.addEventListener("click", async () => {
     const ok = await typedConfirmDialog(
         "Erase vault?",
@@ -425,7 +443,9 @@ function onActivity() {
     document.addEventListener(evt, onActivity, { passive: true })
 );
 
+// ============================================================
 // Add / edit accounts
+// ============================================================
 function normalizeUrl(value) {
     let url = value.trim();
     if (!/^https?:\/\//i.test(url)) url = "https://" + url;
@@ -511,7 +531,7 @@ vaultForm.addEventListener("submit", async (event) => {
 function startEditing(item) {
     editingId = item.id;
     formError.hidden = true;
-[nameInput, urlInput, contactInput, passInput].forEach((el) => el.classList.remove("invalid"));
+    [nameInput, urlInput, contactInput, passInput].forEach((el) => el.classList.remove("invalid"));
     nameInput.value = item.name;
     urlInput.value = item.url;
     contactInput.value = item.contact;
@@ -541,7 +561,9 @@ cancelEditBtn.addEventListener("click", () => {
     formError.hidden = true;
 });
 
+// ============================================================
 // Password tools: show/hide, generator, strength meter
+// ============================================================
 const togglePassBtn = document.getElementById("toggle-pass");
 togglePassBtn.innerHTML = ICONS.eye;
 togglePassBtn.addEventListener("click", () => {
@@ -570,7 +592,7 @@ function randomPassword(length, withSymbols) {
             (!withSymbols || /[^A-Za-z0-9]/.test(password));
         if (ok) return password;
     }
-    return out.join("");
+    return randomPassword(length, withSymbols);
 }
 
 document.getElementById("generate-pass").addEventListener("click", () => {
@@ -618,6 +640,7 @@ function updateStrength(password) {
     paintStrength(strengthBar, strengthText, password);
 }
 
+// ============================================================
 // Rendering the list
 // ============================================================
 // Escapes text for HTML content AND quoted attribute values
@@ -641,7 +664,8 @@ function render() {
     const query = searchInput.value.trim().toLowerCase();
     const categoryFilter = filterCategory.value;
     let visible = items.filter((item) => {
-        if (categoryFilter !== "All" && (item.category || "Other") !== categoryFilter) return false;
+        if (categoryFilter === "Favorites" && !item.favorite) return false;
+        if (categoryFilter !== "All" && categoryFilter !== "Favorites" && (item.category || "Other") !== categoryFilter) return false;
         return [item.name, item.url, item.contact, item.category || "", item.notes || ""]
             .join(" ").toLowerCase().includes(query);
     });
@@ -803,7 +827,9 @@ async function copyToClipboard(text, message) {
     }
 }
 
+// ============================================================
 // Password health check: weak, reused and old passwords
+// ============================================================
 const OLD_PASSWORD_MS = 180 * 24 * 60 * 60 * 1000; // 6 months
 
 function analyzeHealth() {
@@ -818,7 +844,8 @@ function analyzeHealth() {
         Date.now() - (item.updatedAt || item.createdAt || Date.now()) > OLD_PASSWORD_MS
     );
     const reusedCount = reused.reduce((n, group) => n + group.length, 0);
-    let score = 100 - weak.length * 10 - reusedCount * 8 - old.length * 3;
+    let score = 100 - weak.length * 15 - reusedCount * 10 - old.length * 3;
+    if (weak.length > 0 || reusedCount > 0) score = Math.min(score, 89);
     if (items.length === 0) score = 100;
     score = Math.max(0, Math.min(100, score));
     return { reused, weak, old, score };
@@ -876,7 +903,9 @@ healthContent.addEventListener("click", (e) => {
     startEditing(item);
 });
 
+// ============================================================
 // Export / import backup
+// ============================================================
 document.getElementById("export-btn").addEventListener("click", async () => {
     if (items.length === 0) return toast("Nothing to export yet", true);
     const password = await passwordDialog(
@@ -894,7 +923,7 @@ document.getElementById("export-btn").addEventListener("click", async () => {
         const url = URL.createObjectURL(blob);
         const link = document.createElement("a");
         link.href = url;
-        link.download = `keyHaven-backup-${new Date().toISOString().slice(0, 10)}.json`;
+        link.download = `keyhaven-backup-${new Date().toISOString().slice(0, 10)}.json`;
         link.click();
         setTimeout(() => URL.revokeObjectURL(url), 1000);
         toast("Encrypted backup downloaded");
@@ -950,7 +979,9 @@ document.getElementById("import-file").addEventListener("change", async (event) 
     }
 });
 
+// ============================================================
 // Confirm modal + toasts + theme
+// ============================================================
 const modalBackdrop = document.getElementById("modal-backdrop");
 const modalTitle = document.getElementById("modal-title");
 const modalText = document.getElementById("modal-text");
@@ -1103,13 +1134,21 @@ applyTheme(
 // ----- Start -----
 initLockScreen();
 
-/* 
+/*
     ============================================
-    PROJECT     : KEYHAVEN
-    CREATED BY  : YOUSSEF EL-GHABA
+    PROJECT     : KeyHaven — Password Vault
+    CREATED BY  : Youssef El-Ghaba
     GITHUB      : github.com/SENPAI99961
     VERSION     : 1.0
     DATE        : 2026-12-18
     LICENSE     : MIT
     ============================================
 */
+
+
+// PWA: register service worker so KeyHaven can be installed as an app
+if ("serviceWorker" in navigator) {
+  window.addEventListener("load", () => {
+    navigator.serviceWorker.register("sw.js").catch(() => {});
+  });
+}
