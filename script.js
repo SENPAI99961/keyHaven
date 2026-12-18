@@ -1106,7 +1106,6 @@ initLockScreen();
 /* 
     PROJECT     : KEYHAVEN
      CREATED BY : YOUSSEF EL-GHABA
-     GMAIL      : yousenpai518@gmail.com
      DATE       : 2026/12/18
      VERSION   : 1.0 
 */
