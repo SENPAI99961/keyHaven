@@ -1104,8 +1104,12 @@ applyTheme(
 initLockScreen();
 
 /* 
+    ============================================
     PROJECT     : KEYHAVEN
-     CREATED BY : YOUSSEF EL-GHABA
-     DATE       : 2026/12/18
-     VERSION   : 1.0 
+    CREATED BY  : YOUSSEF EL-GHABA
+    GITHUB      : github.com/SENPAI99961
+    VERSION     : 1.0
+    DATE        : 2026-12-18
+    LICENSE     : MIT
+    ============================================
 */
